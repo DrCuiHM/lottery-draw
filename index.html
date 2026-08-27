@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>幸运大抽奖</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft Yahei",system-ui;}
+body{
+  background:#f7f7f7;
+  min-height:100vh;
+  padding:40px 20px;
+  position:relative;
+}
+h1{
+  text-align:center;
+  color:#d62828;
+  font-size:36px;
+  margin-bottom:40px;
+}
+/*右上角齿轮图标 后台入口*/
+.setting-icon{
+  position:absolute;
+  top:16px;
+  right:20px;
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  background:#dddddd;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:24px;
+  cursor:pointer;
+  user-select:none;
+}
+/*圆形抽奖盘容器*/
+.wheel-wrap{
+  width:min(520px,90vw);
+  height:min(520px,90vw);
+  margin:0 auto 40px;
+  position:relative;
+}
+.wheel{
+  width:100%;
+  height:100%;
+  border-radius:50%;
+  position:relative;
+  overflow:hidden;
+  box-shadow:0 8px 30px rgba(0,0,0,0.22);
+  /*七彩流转动画*/
+  background: conic-gradient(
+    #ff3b30 0deg,
+    #ff9500 45deg,
+    #ffcc00 90deg,
+    #34c759 135deg,
+    #007aff 180deg,
+    #5856d6 225deg,
+    #af52de 270deg,
+    #ff2d55 315deg,
+    #ff3b30 360deg
+  );
+  animation: colorRotate 3s linear infinite;
+}
+@keyframes colorRotate {
+  from { filter: hue-rotate(0deg); }
+  to { filter: hue-rotate(360deg); }
+}
+/*圆盘中间白色遮罩，文字区域*/
+.wheel-center{
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  width:72%;
+  height:72%;
+  background:#ffffff;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  text-align:center;
+}
+.wheel-text{
+  font-size:clamp(24px,6vw,46px);
+  font-weight:bold;
+  color:#c8102e;
+}
+/*合并后的圆形启停按钮*/
+.main-btn{
+  width:140px;
+  height:140px;
+  border-radius:50%;
+  border:none;
+  color:#fff;
+  font-size:22px;
+  font-weight:bold;
+  display:block;
+  margin:0 auto;
+  background:#2383e2;
+  box-shadow:0 6px 16px rgba(35,131,226,0.35);
+  cursor:pointer;
+}
+.main-btn.stop-state{
+  background:#e02424;
+  box-shadow:0 6px 16px rgba(224,36,36,0.35);
+}
+.main-btn:disabled{
+  opacity:0.55;
+  cursor:not-allowed;
+}
+</style>
+</head>
+<body>
+<!--右上角后台入口 齿轮图标-->
+<div class="setting-icon" onclick="location.href='admin.html'">⚙</div>
+
+<h1>幸运大抽奖</h1>
+
+<div class="wheel-wrap">
+  <div class="wheel">
+    <div class="wheel-center">
+      <div class="wheel-text" id="drawBox">点击下方按钮开始抽奖</div>
+    </div>
+  </div>
+</div>
+
+<!--合并单一圆形按钮-->
+<button class="main-btn" id="actionBtn" onclick="toggleRoll()">开始抽奖</button>
+
+<script>
+const apiUrl = "";
+let rollTimer = null;
+let rolling = false;
+let allNames = [];
+const btn = document.getElementById("actionBtn");
+const box = document.getElementById("drawBox");
+
+//加载名单
+async function loadNames(){
+  const res = await fetch(apiUrl+"/api/getSetting");
+  const set = await res.json();
+  if(set.mode === "preSet"){
+    allNames = set.preList;
+  }else{
+    allNames = set.userList;
+  }
+}
+
+//切换：开始 / 停止
+async function toggleRoll(){
+  if(!rolling){
+    //开始抽奖
+    await loadNames();
+    if(allNames.length ===0){
+      alert("请前往右上角设置图标，进入后台配置参与人员！");
+      return;
+    }
+    rolling = true;
+    btn.innerText = "停止抽奖";
+    btn.classList.add("stop-state");
+    //圆盘内部名字高速滚动
+    rollTimer = setInterval(()=>{
+      const rand = allNames[Math.floor(Math.random()*allNames.length)];
+      box.innerText = rand;
+    },85);
+  }else{
+    //停止抽奖，请求后端拿中奖结果
+    clearInterval(rollTimer);
+    rolling = false;
+    btn.innerText = "开始抽奖";
+    btn.classList.remove("stop-state");
+
+    const resp = await fetch(apiUrl+"/api/drawOne",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"}
+    })
+    const data = await resp.json();
+    if(data.finish){
+      box.innerText = data.msg;
+    }else if(data.winner){
+      box.innerText = "🎉 "+data.winner;
+    }else{
+      box.innerText = data.msg;
+    }
+  }
+}
+</script>
+</body>
+</html>

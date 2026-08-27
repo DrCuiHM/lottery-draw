@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>管理员后台</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui;}
+body{padding:20px;max-width:620px;margin:0 auto;}
+textarea{width:100%;height:140px;padding:10px;font-size:15px;border:1px solid #ccc;border-radius:6px;margin:8px 0;}
+button{width:100%;padding:13px;font-size:16px;margin:6px 0;border:none;border-radius:6px;background:#2774f4;color:#fff;}
+.gray{background:#777;}
+.red{background:#dd3333;}
+.green{background:#19a348;}
+.item{border:1px solid #eee;padding:10px;margin:6px 0;border-radius:6px;}
+.tip{color:#666;font-size:14px;margin:4px 0;}
+</style>
+</head>
+<body>
+<h2>抽奖管理后台</h2>
+<div id="loginBox">
+<div>请输入管理员密码</div>
+<input type="password" id="pwd">
+<button onclick="login()">登录</button>
+</div>
+
+<div id="panel" style="display:none;">
+  <div>当前模式：<span id="nowMode"></span></div>
+  <button onclick="setRandom()" class="gray">切换【真实随机模式】</button>
+  <button onclick="setPreset()" class="red">切换【顺序预设中奖模式】</button>
+
+  <div>全部参与人员（每行一个，最多100人）</div>
+  <textarea id="userListText" placeholder="张三
+李四
+王五"></textarea>
+
+  <div>预设中奖名单（按输入顺序为中奖出场顺序，每行一个）</div>
+  <textarea id="preListText" placeholder="丁
+丙
+乙
+甲"></textarea>
+  <div class="tip">示例：填写丁、丙、乙、甲；停止抽奖依次出丁→丙→乙→甲</div>
+
+  <button onclick="saveSetting()" class="green">保存全部配置</button>
+  <button onclick="resetIndex()" class="gray">重置预设抽奖顺序（从头重新抽）</button>
+
+  <h3>抽奖历史记录</h3>
+  <div id="historyBox"></div>
+  <button onclick="location.href='index.html'">返回【幸运大抽奖】首页</button>
+</div>
+
+<script>
+const apiUrl = "";
+
+async function login(){
+  const pwd = document.getElementById("pwd").value;
+  const res = await fetch(apiUrl+"/api/login",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({pwd})
+  })
+  const ret = await res.json();
+  if(ret.ok){
+    document.getElementById("loginBox").style.display="none";
+    document.getElementById("panel").style.display="block";
+    loadSetting();
+    loadHistory();
+  }else{
+    alert("密码错误");
+  }
+}
+
+async function loadSetting(){
+  const res = await fetch(apiUrl+"/api/getSetting");
+  const s = await res.json();
+  document.getElementById("nowMode").innerText = s.mode==="random"?"真实随机模式":"顺序预设中奖模式";
+  document.getElementById("userListText").value = s.userList.join("\n");
+  document.getElementById("preListText").value = s.preList.join("\n");
+}
+
+async function setRandom(){
+  await saveInner("random");
+  alert("已切换真实随机模式");
+  loadSetting();
+}
+async function setPreset(){
+  await saveInner("preSet");
+  alert("已切换顺序预设中奖模式");
+  loadSetting();
+}
+
+async function saveInner(mode){
+  const userText = document.getElementById("userListText").value;
+  const preText = document.getElementById("preListText").value;
+  const userList = userText.split("\n").map(i=>i.trim()).filter(i=>i);
+  const preList = preText.split("\n").map(i=>i.trim()).filter(i=>i);
+  await fetch(apiUrl+"/api/saveSetting",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({mode,userList,preList})
+  })
+}
+
+async function saveSetting(){
+  await saveInner(document.getElementById("nowMode").innerText==="真实随机模式"?"random":"preSet");
+  alert("配置保存成功");
+  loadSetting();
+}
+
+async function resetIndex(){
+  await fetch(apiUrl+"/api/resetPreIndex",{method:"POST"});
+  alert("预设顺序重置，可以从头开始抽奖");
+}
+
+async function loadHistory(){
+  const res = await fetch(apiUrl+"/api/history");
+  const list = await res.json();
+  const box = document.getElementById("historyBox");
+  box.innerHTML = "";
+  list.forEach(h=>{
+    box.innerHTML += `<div class="item">
+时间：${h.time}<br>
+中奖：${h.winner||"无"}<br>
+模式：${h.mode==='random'?'随机':'顺序预设'}
+</div>`
+  })
+}
+</script>
+</body>
+</html>
